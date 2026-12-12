@@ -52,16 +52,21 @@ def set_startup_enabled(enable: bool) -> bool:
         import win32com.client
 
         python_exe = Path(sys.executable)
+        scripts_dir = python_exe.parent
+        gui_launcher = scripts_dir / "img2cli.exe"
         pythonw = python_exe.with_name("pythonw.exe")
-        target_exe = str(pythonw if pythonw.exists() else python_exe)
-        main_script = Path(__file__).resolve().parent.parent / "main.py"
 
         shell = win32com.client.Dispatch("WScript.Shell")
         lnk = shell.CreateShortCut(str(shortcut))
-        lnk.Targetpath = target_exe
-        lnk.Arguments = f'"{main_script}"'
-        lnk.WorkingDirectory = str(main_script.parent)
-        lnk.Description = "cli-image: Paste clipboard images as paths into Windows CLIs"
+        if gui_launcher.exists():
+            lnk.Targetpath = str(gui_launcher)
+            lnk.Arguments = ""
+            lnk.WorkingDirectory = str(Path.home())
+        else:
+            lnk.Targetpath = str(pythonw if pythonw.exists() else python_exe)
+            lnk.Arguments = "-m cli_image.app"
+            lnk.WorkingDirectory = str(Path.home())
+        lnk.Description = "img2cli: Paste clipboard images as paths into Windows CLIs"
         lnk.save()
         return True
     except Exception as exc:

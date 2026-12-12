@@ -3,26 +3,30 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cli-image"
+name = "img2cli"
 version = "0.1.0"
-description = "Windows CLI clipboard image paster with [image: path] formatting and floating thumbnail preview"
-requires-python = ">=3.13"
+description = "Windows CLI clipboard image paster with quoted path insertion and floating thumbnail preview"
+readme = "README.md"
+requires-python = ">=3.10"
 dependencies = [
-    "Pillow>=11.0.0",
-    "pywin32>=308",
-    "comtypes>=1.4.8",
-    "beautifulsoup4>=4.12.3",
-    "httpx>=0.28.0",
+    "Pillow>=10.0.0",
+    "pywin32>=306",
+    "comtypes>=1.4.0",
+    "beautifulsoup4>=4.12.0",
+    "httpx>=0.27.0",
     "pystray>=0.19.5",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3.0",
+    "pytest>=8.0.0",
 ]
 
+[project.gui-scripts]
+img2cli = "cli_image.app:main"
+
 [project.scripts]
-cli-image = "cli_image.app:main"
+img2cli-debug = "cli_image.app:main"
 
 [tool.setuptools.packages.find]
 include = ["cli_image*"]

@@ -16,30 +16,39 @@ A lightweight Windows system tray utility that intercepts `Ctrl+V` in standalone
 
 ## Installation
 
-Requires Python 3.13+ on Windows.
+Requires Python 3.10+ on Windows.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\pip.exe install -e ".[dev]"
+pip install git+https://github.com/Patens-dev/img2cli
+```
+
+To upgrade later:
+
+```powershell
+pip install --upgrade git+https://github.com/Patens-dev/img2cli
 ```
 
 ## Usage
 
-Run in the background (no console window):
+Launch silently in the system tray (no console window):
 
 ```powershell
-.\.venv\Scripts\pythonw.exe main.py
+img2cli
 ```
 
-Run with debug logging:
+Run with debug logs in a console:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --debug
+img2cli-debug --debug
 ```
 
-Run tests:
+Right-click the tray icon and enable **Start with Windows** to launch it automatically on login.
+
+## Development
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -e ".[dev]"
 .\.venv\Scripts\pytest.exe -v
 ```
 
