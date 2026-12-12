@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cli-image"
+version = "0.1.0"
+description = "Windows CLI clipboard image paster with [image: path] formatting and floating thumbnail preview"
+requires-python = ">=3.13"
+dependencies = [
+    "Pillow>=11.0.0",
+    "pywin32>=308",
+    "comtypes>=1.4.8",
+    "beautifulsoup4>=4.12.3",
+    "httpx>=0.28.0",
+    "pystray>=0.19.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+cli-image = "cli_image.app:main"
+
+[tool.setuptools.packages.find]
+include = ["cli_image*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
