@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>img2cli — Interactive Windows CLI Image Paste Simulator</title>
+  <style>
+    :root {
+      --bg-desktop: #0f1419;
+      --bg-glow: #182635;
+      --win-chrome: #1c2128;
+      --win-tab-active: #11161d;
+      --win-body: #11161d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+      --overlay-bg: #1e1e2e;
+      --overlay-card: #262637;
+      --overlay-border: #45475a;
+      --overlay-fg: #cdd6f4;
+      --overlay-muted: #a6adc8;
+      --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(900px 500px at 50% -10%, var(--bg-glow), transparent 70%),
+        var(--bg-desktop);
+      color: var(--text);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .install-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #161b22;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .install-pill:hover {
+      border-color: var(--blue);
+      background: #1b222c;
+    }
+
+    .install-pill .copy-tag {
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #161b22;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .toggle-btn:hover {
+      border-color: #484f58;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(63, 185, 80, 0.18);
+      transition: background 140ms ease, box-shadow 140ms ease;
+    }
+
+    .toggle-btn[aria-pressed="false"] .status-dot {
+      background: var(--red);
+      box-shadow: 0 0 0 3px rgba(248, 81, 73, 0.18);
+    }
+
+    /* Windows Terminal Window */
+    .terminal-window {
+      position: relative;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--win-body);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+      overflow: hidden;
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      background: var(--win-chrome);
+      padding: 8px 10px 0 10px;
+      border-bottom: 1px solid var(--border);
+      user-select: none;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 120ms ease, background 120ms ease;
+    }
+
+    .tab:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab.active {
+      background: var(--win-tab-active);
+      color: var(--text);
+      border-color: var(--border);
+      position: relative;
+      top: 1px;
+      padding-bottom: 8px;
+    }
+
+    .tab-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      opacity: 0.85;
+    }
+
+    .win-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 8px 9px 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* Terminal Viewport */
+    .terminal-viewport {
+      position: relative;
+      height: 430px;
+      padding: 16px 18px 46px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      cursor: text;
+    }
+
+    .terminal-viewport:focus-within {
+      outline: none;
+    }
+
+    .line {
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 6px;
+    }
+
+    .line.system {
+      color: var(--muted);
+    }
+
+    .line.notice-blocked {
+      color: var(--red);
+      font-size: 12.5px;
+    }
+
+    .line.reply {
+      color: #a5d6ff;
+      padding-left: 12px;
+      border-left: 2px solid #264f78;
+      margin: 6px 0 12px;
+    }
+
+    .prompt-prefix {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .prompt-path {
+      color: var(--blue);
+    }
+
+    .pasted-path {
+      color: #f2cc60;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .prompt-label {
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .cli-input {
+      flex: 1;
+      min-height: 22px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      resize: none;
+      overflow: hidden;
+      padding: 0;
+      margin: 0;
+      caret-color: var(--blue);
+    }
+
+    .cli-input::placeholder {
+      color: #484f58;
+    }
+
+    /* Pipeline Status Bar inside Terminal */
+    .pipeline-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 30px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #161b22;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pipeline-trace {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pipeline-trace strong {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .tray-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    /* Authentic Floating Preview Overlay (mirrors cli_image/overlay.py) */
+    .preview-overlay {
+      position: absolute;
+      right: 16px;
+      bottom: 44px;
+      z-index: 20;
+      background: var(--overlay-bg);
+      border: 1px solid var(--overlay-border);
+      border-radius: 6px;
+      padding: 8px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      max-width: 340px;
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .preview-overlay.visible {
+      opacity: 0.97;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .preview-thumbs {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .preview-thumb {
+      display: block;
+      max-width: 320px;
+      max-height: 190px;
+      border-radius: 3px;
+      background: var(--overlay-card);
+      cursor: zoom-in;
+      object-fit: contain;
+    }
+
+    .preview-thumbs.multi .preview-thumb {
+      max-width: 150px;
+      max-height: 130px;
+    }
+
+    .preview-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 6px;
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      color: var(--overlay-muted);
+    }
+
+    .preview-meta {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .preview-close {
+      border: none;
+      background: transparent;
+      color: var(--overlay-fg);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .preview-close:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .preview-progress {
+      height: 2px;
+      margin-top: 6px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .preview-progress-fill {
+      height: 100%;
+      width: 100%;
+      background: #89b4fa;
+      transform-origin: left;
+    }
+
+    /* Sample Action Bar */
+    .sample-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sample-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sample-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-right: 2px;
+    }
+
+    .sample-btn {
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #161b22;
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+
+    .sample-btn:hover {
+      border-color: var(--blue);
+      background: #1c2430;
+    }
+
+    .sample-btn.subtle {
+      color: var(--muted);
+    }
+
+    /* Lightbox for clicking thumbnail */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 11, 15, 0.82);
+      padding: 24px;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: min(92vw, 900px);
+      max-height: 85vh;
+      border-radius: 8px;
+      border: 1px solid var(--overlay-border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+    }
+
+    @media (max-width: 640px) {
+      .terminal-viewport { height: 360px; }
+      .preview-overlay { max-width: calc(100% - 32px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="brand">
+        <h1>img2cli</h1>
+        <p>Press Ctrl+V with any clipboard image inside the terminal below — or try a sample clip.</p>
+      </div>
+      <div class="controls">
+        <button class="install-pill" id="copyInstallBtn" type="button" title="Copy pip install command">
+          <span>pip install img2cli</span>
+          <span class="copy-tag" id="copyTag">Copy</span>
+        </button>
+        <button class="toggle-btn" id="toggleActiveBtn" type="button" aria-pressed="true">
+          <span class="status-dot"></span>
+          <span id="toggleLabel">img2cli: On</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="terminal-window" aria-label="Simulated Windows Terminal">
+      <div class="titlebar">
+        <div class="tabs" role="tablist">
+          <button class="tab active" role="tab" aria-selected="true" data-mode="llm">
+            <span class="tab-badge">AI</span>
+            <span>agy / Claude Code</span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-mode="powershell">
+            <span class="tab-badge">PS</span>
+            <span>PowerShell</span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-mode="gitbash">
+            <span class="tab-badge">$</span>
+            <span>Git Bash (mintty)</span>
+          </button>
+        </div>
+        <div class="win-actions" aria-hidden="true">
+          <span>─</span>
+          <span>□</span>
+          <span>×</span>
+        </div>
+      </div>
+
+      <div class="terminal-viewport" id="viewport">
+        <div id="history"></div>
+        <div class="input-row">
+          <span class="prompt-label" id="promptLabel"></span>
+          <textarea
+            id="cliInput"
+            class="cli-input"
+            rows="1"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="Type here or press Ctrl+V with a screenshot, copied image, or text + image..."
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Floating preview overlay (matches cli_image/overlay.py) -->
+      <aside class="preview-overlay" id="previewOverlay" aria-live="polite">
+        <div class="preview-thumbs" id="previewThumbs"></div>
+        <div class="preview-footer">
+          <span class="preview-meta" id="previewMeta" title="Click to view full size"></span>
+          <button class="preview-close" id="previewClose" type="button" aria-label="Dismiss preview">×</button>
+        </div>
+        <div class="preview-progress">
+          <div class="preview-progress-fill" id="previewProgressFill"></div>
+        </div>
+      </aside>
+
+      <footer class="pipeline-bar">
+        <span class="pipeline-trace" id="pipelineTrace">Ready — listening for Ctrl+V in focused terminal</span>
+        <span class="tray-pill" id="trayPill">Tray: img2cli active</span>
+      </footer>
+    </section>
+
+    <section class="sample-bar" aria-label="One-click test clips">
+      <div class="sample-group">
+        <span class="sample-label">Try without copying:</span>
+        <button class="sample-btn" type="button" id="simScreenshot">Paste screenshot</button>
+        <button class="sample-btn" type="button" id="simReddit">Paste Reddit post (text + image)</button>
+        <button class="sample-btn" type="button" id="simExplorer">Paste Explorer file</button>
+        <button class="sample-btn" type="button" id="simText">Paste plain text</button>
+      </div>
+      <button class="sample-btn subtle" type="button" id="clearBtn">Clear terminal</button>
+    </section>
+  </main>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full-size image preview">
+    <img id="lightboxImg" alt="Full-size preview" />
+  </div>
+
+  <script>
+    const state = {
+      enabled: true,
+      mode: "llm",
+      previewTimer: null,
+      previewHovered: false,
+      previewDurationMs: 3800,
+      previewStartTs: 0,
+      previewRemainingMs: 3800,
+      progressRaf: null,
+      lastLightboxSrc: ""
+    };
+
+    const MODES = {
+      llm: {
+        banner: "agy / Claude Code — paste a screenshot or error directly into your prompt.",
+        promptHtml: '<span class="prompt-prefix">❯</span>',
+        forwardSlashes: false,
+        reply: (cmd) =>
+          cmd.includes(".png") || cmd.includes(".jpg") || cmd.includes(".webp")
+            ? "Read image from path. I can see the screenshot — ready to help with it."
+            : "Received prompt."
+      },
+      powershell: {
+        banner: "Windows PowerShell 5.1 — try typing `tesseract ` or `magick ` then pressing Ctrl+V.",
+        promptHtml: '<span class="prompt-path">PS D:\\dev\\project&gt;</span>',
+        forwardSlashes: false,
+        reply: (cmd) =>
+          cmd.trim().startsWith("tesseract ")
+            ? "OCR output: \"Error 502: Bad Gateway — upstream timed out\""
+            : `Executed: ${cmd}`
+      },
+      gitbash: {
+        banner: "MINGW64 (mintty) — img2cli formats paths with forward slashes and injects Shift+Insert.",
+        promptHtml: '<span class="prompt-prefix">user@win</span> <span class="prompt-path">~/project</span> $',
+        forwardSlashes: true,
+        reply: (cmd) => `Executed in Git Bash: ${cmd}`
+      }
+    };
+
+    const viewport = document.getElementById("viewport");
+    const historyEl = document.getElementById("history");
+    const promptLabel = document.getElementById("promptLabel");
+    const cliInput = document.getElementById("cliInput");
+    const pipelineTrace = document.getElementById("pipelineTrace");
+    const trayPill = document.getElementById("trayPill");
+    const toggleActiveBtn = document.getElementById("toggleActiveBtn");
+    const toggleLabel = document.getElementById("toggleLabel");
+    const copyInstallBtn = document.getElementById("copyInstallBtn");
+    const copyTag = document.getElementById("copyTag");
+
+    const previewOverlay = document.getElementById("previewOverlay");
+    const previewThumbs = document.getElementById("previewThumbs");
+    const previewMeta = document.getElementById("previewMeta");
+    const previewClose = document.getElementById("previewClose");
+    const previewProgressFill = document.getElementById("previewProgressFill");
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+
+    function randomHex(len = 8) {
+      const chars = "0123456789abcdef";
+      let out = "";
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function makeCapturePath(ext = ".png", customPath = null) {
+      const now = new Date();
+      const pad = (n, w = 2) => String(n).padStart(w, "0");
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}_${pad(now.getMilliseconds(), 3)}`;
+      const raw =
+        customPath ||
+        `C:\\Users\\you\\AppData\\Local\\cli-image\\captures\\clip_${stamp}_${randomHex(8)}${ext}`;
+      const formatted = MODES[state.mode].forwardSlashes ? raw.replace(/\\/g, "/") : raw;
+      return `"${formatted}"`;
+    }
+
+    function autoResizeInput() {
+      cliInput.style.height = "auto";
+      cliInput.style.height = cliInput.scrollHeight + "px";
+      viewport.scrollTop = viewport.scrollHeight;
+    }
+
+    function insertAtCursor(text) {
+      const start = cliInput.selectionStart ?? cliInput.value.length;
+      const end = cliInput.selectionEnd ?? cliInput.value.length;
+      cliInput.value = cliInput.value.slice(0, start) + text + cliInput.value.slice(end);
+      const nextPos = start + text.length;
+      cliInput.setSelectionRange(nextPos, nextPos);
+      autoResizeInput();
+      cliInput.focus();
+    }
+
+    function appendLine(text, className = "") {
+      const div = document.createElement("div");
+      div.className = `line ${className}`.trim();
+      div.textContent = text;
+      historyEl.appendChild(div);
+      viewport.scrollTop = viewport.scrollHeight;
+    }
+
+    function appendSubmittedPrompt(text) {
+      const div = document.createElement("div");
+      div.className = "line";
+      const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const highlighted = escaped.replace(/"([^"]+\.(?:png|jpg|jpeg|webp|gif))"/gi, '<span class="pasted-path">"$1"</span>');
+      div.innerHTML = `${MODES[state.mode].promptHtml} ${highlighted}`;
+      historyEl.appendChild(div);
+      viewport.scrollTop = viewport.scrollHeight;
+    }
+
+    function setTrace(html) {
+      pipelineTrace.innerHTML = html;
+    }
+
+    function resetTerminal() {
+      historyEl.innerHTML = "";
+      promptLabel.innerHTML = MODES[state.mode].promptHtml;
+      appendLine(MODES[state.mode].banner, "system");
+      cliInput.value = "";
+      autoResizeInput();
+      cliInput.focus();
+    }
+
+    /* Preview overlay lifecycle (non-focus-stealing, hover pauses fade) */
+    function hidePreview() {
+      clearTimeout(state.previewTimer);
+      cancelAnimationFrame(state.progressRaf);
+      previewOverlay.classList.remove("visible");
+    }
+
+    function startPreviewCountdown(durationMs) {
+      clearTimeout(state.previewTimer);
+      cancelAnimationFrame(state.progressRaf);
+      state.previewRemainingMs = durationMs;
+      state.previewStartTs = performance.now();
+
+      const tick = (now) => {
+        if (state.previewHovered) return;
+        const elapsed = now - state.previewStartTs;
+        const ratio = Math.max(0, 1 - elapsed / state.previewRemainingMs);
+        previewProgressFill.style.transform = `scaleX(${ratio})`;
+        if (ratio > 0) {
+          state.progressRaf = requestAnimationFrame(tick);
+        }
+      };
+      state.progressRaf = requestAnimationFrame(tick);
+
+      state.previewTimer = setTimeout(() => {
+        if (!state.previewHovered) hidePreview();
+      }, durationMs);
+    }
+
+    function showPreview(items) {
+      if (!items.length) return;
+      previewThumbs.innerHTML = "";
+      previewThumbs.classList.toggle("multi", items.length > 1);
+
+      items.slice(0, 3).forEach((item) => {
+        const img = document.createElement("img");
+        img.src = item.src;
+        img.alt = item.name;
+        img.className = "preview-thumb";
+        img.addEventListener("click", () => openLightbox(item.src));
+        previewThumbs.appendChild(img);
+      });
+
+      const first = items[0];
+      state.lastLightboxSrc = first.src;
+      if (items.length === 1) {
+        previewMeta.textContent = `${first.name}  •  ${first.width}×${first.height}`;
+      } else {
+        const extra = items.length > 3 ? ` (+${items.length - 3} more)` : "";
+        previewMeta.textContent = `${items.length} images pasted${extra}`;
+      }
+
+      previewProgressFill.style.transform = "scaleX(1)";
+      previewOverlay.classList.add("visible");
+      state.previewHovered = false;
+      startPreviewCountdown(state.previewDurationMs);
+    }
+
+    previewOverlay.addEventListener("mouseenter", () => {
+      state.previewHovered = true;
+      const elapsed = performance.now() - state.previewStartTs;
+      state.previewRemainingMs = Math.max(800, state.previewRemainingMs - elapsed);
+      clearTimeout(state.previewTimer);
+      cancelAnimationFrame(state.progressRaf);
+    });
+
+    previewOverlay.addEventListener("mouseleave", () => {
+      state.previewHovered = false;
+      startPreviewCountdown(1200);
+    });
+
+    previewOverlay.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      hidePreview();
+    });
+
+    previewClose.addEventListener("click", hidePreview);
+    previewMeta.addEventListener("click", () => {
+      if (state.lastLightboxSrc) openLightbox(state.lastLightboxSrc);
+    });
+
+    function openLightbox(src) {
+      lightboxImg.src = src;
+      lightbox.classList.add("open");
+    }
+
+    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        lightbox.classList.remove("open");
+        hidePreview();
+      }
+    });
+
+    /* Generate realistic canvas mockups for 1-click sample buttons */
+    function makeMockImage(kind) {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (kind === "screenshot") {
+        canvas.width = 560;
+        canvas.height = 310;
+        ctx.fillStyle = "#141923";
+        ctx.fillRect(0, 0, 560, 310);
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(24, 24, 512, 42);
+        ctx.fillStyle = "#f85149";
+        ctx.beginPath(); ctx.arc(46, 45, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e6edf3";
+        ctx.font = "600 16px Segoe UI, sans-serif";
+        ctx.fillText("API Checkout — 502 Bad Gateway", 66, 51);
+        ctx.fillStyle = "#0d1117";
+        ctx.fillRect(24, 82, 512, 198);
+        ctx.strokeStyle = "#30363d";
+        ctx.strokeRect(24, 82, 512, 198);
+        ctx.fillStyle = "#ff7b72";
+        ctx.font = "14px Consolas, monospace";
+        ctx.fillText("POST /api/v2/orders  ->  502 Bad Gateway (4120ms)", 42, 118);
+        ctx.fillStyle = "#8b949e";
+        ctx.fillText("upstream: payments-svc:8443 timed out waiting for headers", 42, 148);
+        ctx.fillText("trace_id: 9f4c-82ab-41e0", 42, 176);
+        ctx.fillStyle = "#79c0ff";
+        ctx.fillText("at handleOrder (src/checkout.ts:142:18)", 42, 214);
+        ctx.fillText("at processTicksAndRejections (node:internal/process:95)", 42, 240);
+      } else if (kind === "reddit") {
+        canvas.width = 520;
+        canvas.height = 300;
+        const grad = ctx.createLinearGradient(0, 0, 520, 300);
+        grad.addColorStop(0, "#1e3a5f");
+        grad.addColorStop(1, "#2a1b3d");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 520, 300);
+        ctx.fillStyle = "rgba(255,255,255,0.1)";
+        ctx.fillRect(36, 42, 448, 216);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 22px Segoe UI, sans-serif";
+        ctx.fillText("When your CSS finally centers", 72, 128);
+        ctx.fillStyle = "#93c5fd";
+        ctx.font = "16px Consolas, monospace";
+        ctx.fillText("display: grid; place-items: center;", 72, 174);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "13px Segoe UI, sans-serif";
+        ctx.fillText("i.redd.it/demo_capture.png", 72, 224);
+      } else {
+        canvas.width = 540;
+        canvas.height = 300;
+        ctx.fillStyle = "#131720";
+        ctx.fillRect(0, 0, 540, 300);
+        ctx.strokeStyle = "#58a6ff";
+        ctx.lineWidth = 2;
+        const boxes = [
+          [40, 110, 120, 70, "Clipboard"],
+          [210, 110, 120, 70, "img2cli"],
+          [380, 110, 120, 70, "Any CLI"]
+        ];
+        boxes.forEach(([x, y, w, h, label]) => {
+          ctx.fillStyle = "#1c2433";
+          ctx.fillRect(x, y, w, h);
+          ctx.strokeRect(x, y, w, h);
+          ctx.fillStyle = "#e6edf3";
+          ctx.font = "600 15px Segoe UI, sans-serif";
+          ctx.fillText(label, x + 22, y + 40);
+        });
+        ctx.fillStyle = "#3fb950";
+        ctx.font = "600 18px Consolas, monospace";
+        ctx.fillText("-->", 168, 150);
+        ctx.fillText("-->", 338, 150);
+      }
+      return {
+        src: canvas.toDataURL("image/png"),
+        width: canvas.width,
+        height: canvas.height
+      };
+    }
+
+    function readImageDimensions(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => resolve({ width: 0, height: 0 });
+        img.src = dataUrl;
+      });
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    /* Handle real browser Ctrl+V inside the simulated terminal */
+    cliInput.addEventListener("paste", async (e) => {
+      const dt = e.clipboardData;
+      if (!dt) return;
+
+      const items = Array.from(dt.items || []);
+      const imageFiles = items
+        .filter((it) => it.kind === "file" && it.type.startsWith("image/"))
+        .map((it) => it.getAsFile())
+        .filter(Boolean);
+
+      const htmlText = dt.getData("text/html") || "";
+      const plainText = dt.getData("text/plain") || "";
+
+      // Check for mixed CF_HTML with <img> tags
+      const hasHtmlImages = htmlText && /<img\b[^>]*src=/i.test(htmlText);
+
+      // Pure plain text -> native pass-through
+      if (!imageFiles.length && !hasHtmlImages) {
+        setTrace("Ctrl+V → <strong>CF_UNICODETEXT</strong> only → passed straight through (&lt;1ms)");
+        setTimeout(autoResizeInput, 0);
+        return;
+      }
+
+      e.preventDefault();
+
+      if (!state.enabled) {
+        appendLine("(Terminal ignored raw clipboard image — enable img2cli above to paste images as paths.)", "notice-blocked");
+        setTrace("Ctrl+V → <strong>img2cli is OFF</strong> → terminal cannot accept raw image bytes");
+        return;
+      }
+
+      // Case 1: Mixed HTML text + image(s)
+      if (hasHtmlImages && plainText.trim()) {
+        const doc = new DOMParser().parseFromString(htmlText, "text/html");
+        const imgs = Array.from(doc.querySelectorAll("img")).filter((im) => {
+          const w = parseInt(im.getAttribute("width") || "99", 10);
+          const h = parseInt(im.getAttribute("height") || "99", 10);
+          return w > 2 && h > 2 && im.getAttribute("src");
+        });
+
+        const previewItems = [];
+        for (const im of imgs) {
+          const src = im.getAttribute("src");
+          const pathToken = makeCapturePath(".png");
+          const filename = pathToken.replace(/^"|"$/g, "").split(/[\\/]/).pop();
+          const dims = await readImageDimensions(src);
+          previewItems.push({ src, name: filename, width: dims.width || 640, height: dims.height || 360 });
+          im.replaceWith(document.createTextNode(`\n${pathToken}\n`));
+        }
+
+        const combined = (doc.body.textContent || "")
+          .split(/\r?\n/)
+          .map((l) => l.replace(/[ \t]+/g, " ").trim())
+          .filter(Boolean)
+          .join("\n");
+
+        insertAtCursor(combined);
+        showPreview(previewItems);
+        setTrace(`Ctrl+V → <strong>CF_HTML</strong> (${previewItems.length} img) → concatenated text + path → restored clipboard`);
+        return;
+      }
+
+      // Case 2: Raw clipboard image(s)
+      if (imageFiles.length) {
+        const paths = [];
+        const previewItems = [];
+        for (const file of imageFiles) {
+          const dataUrl = await blobToDataUrl(file);
+          const dims = await readImageDimensions(dataUrl);
+          const ext = file.type === "image/jpeg" ? ".jpg" : file.type === "image/webp" ? ".webp" : ".png";
+          const pathToken = makeCapturePath(ext);
+          const filename = pathToken.replace(/^"|"$/g, "").split(/[\\/]/).pop();
+          paths.push(pathToken);
+          previewItems.push({ src: dataUrl, name: filename, width: dims.width, height: dims.height });
+        }
+
+        const out = plainText.trim() ? `${plainText.trim()}\n${paths.join(" ")}` : paths.join(" ");
+        insertAtCursor(out);
+        showPreview(previewItems);
+        setTrace(`Ctrl+V → <strong>CF_DIB / PNG</strong> → saved ${previewItems[0].name} → pasted path → restored clipboard`);
+      }
+    });
+
+    /* Enter submits command in simulated CLI */
+    cliInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        const cmd = cliInput.value;
+        if (!cmd.trim()) return;
+        appendSubmittedPrompt(cmd);
+        appendLine(MODES[state.mode].reply(cmd), "reply");
+        cliInput.value = "";
+        autoResizeInput();
+      }
+    });
+
+    cliInput.addEventListener("input", autoResizeInput);
+    viewport.addEventListener("click", (e) => {
+      if (e.target === viewport || e.target === historyEl) cliInput.focus();
+    });
+
+    /* Mode tabs */
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => {
+          t.classList.remove("active");
+          t.setAttribute("aria-selected", "false");
+        });
+        tab.classList.add("active");
+        tab.setAttribute("aria-selected", "true");
+        state.mode = tab.dataset.mode;
+        resetTerminal();
+        setTrace(`Switched terminal to <strong>${tab.textContent.trim()}</strong>`);
+      });
+    });
+
+    /* img2cli On / Off toggle */
+    toggleActiveBtn.addEventListener("click", () => {
+      state.enabled = !state.enabled;
+      toggleActiveBtn.setAttribute("aria-pressed", String(state.enabled));
+      toggleLabel.textContent = state.enabled ? "img2cli: On" : "img2cli: Off";
+      trayPill.textContent = state.enabled ? "Tray: img2cli active" : "Tray: img2cli paused";
+      setTrace(
+        state.enabled
+          ? "<strong>img2cli enabled</strong> — intercepting clipboard images on Ctrl+V"
+          : "<strong>img2cli paused</strong> — Ctrl+V passes raw clipboard directly to terminal"
+      );
+      cliInput.focus();
+    });
+
+    /* Copy pip install command */
+    copyInstallBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText("pip install img2cli");
+        copyTag.textContent = "Copied";
+        setTimeout(() => (copyTag.textContent = "Copy"), 1400);
+      } catch {}
+    });
+
+    /* 1-click sample simulators */
+    document.getElementById("simScreenshot").addEventListener("click", () => {
+      if (!state.enabled) {
+        appendLine("(Terminal ignored screenshot — enable img2cli above to paste images as paths.)", "notice-blocked");
+        setTrace("Ctrl+V → <strong>img2cli is OFF</strong> → screenshot rejected by terminal");
+        return;
+      }
+      const mock = makeMockImage("screenshot");
+      const pathToken = makeCapturePath(".png");
+      const filename = pathToken.replace(/^"|"$/g, "").split(/[\\/]/).pop();
+      insertAtCursor(pathToken);
+      showPreview([{ ...mock, name: filename }]);
+      setTrace(`Ctrl+V → <strong>Win+Shift+S (CF_DIB)</strong> → saved ${filename} → pasted path → restored clipboard`);
+    });
+
+    document.getElementById("simReddit").addEventListener("click", () => {
+      if (!state.enabled) {
+        insertAtCursor("Look at this CSS fix from Reddit:\nAnyone know why flex didn't work here?");
+        setTrace("Ctrl+V → <strong>img2cli is OFF</strong> → terminal pasted text only, image dropped");
+        return;
+      }
+      const mock = makeMockImage("reddit");
+      const pathToken = makeCapturePath(".png");
+      const filename = pathToken.replace(/^"|"$/g, "").split(/[\\/]/).pop();
+      const combined = `Look at this CSS fix from Reddit:\n${pathToken}\nAnyone know why flex didn't work here?`;
+      insertAtCursor(combined);
+      showPreview([{ ...mock, name: filename }]);
+      setTrace(`Ctrl+V → <strong>CF_HTML (Reddit text + img)</strong> → saved ${filename} → concatenated in order`);
+    });
+
+    document.getElementById("simExplorer").addEventListener("click", () => {
+      if (!state.enabled) {
+        appendLine("(Terminal ignored copied Explorer file — enable img2cli above.)", "notice-blocked");
+        setTrace("Ctrl+V → <strong>img2cli is OFF</strong> → CF_HDROP ignored");
+        return;
+      }
+      const mock = makeMockImage("explorer");
+      const pathToken = makeCapturePath(".png", "C:\\Users\\you\\Pictures\\architecture.png");
+      insertAtCursor(pathToken);
+      showPreview([{ ...mock, name: "architecture.png" }]);
+      setTrace("Ctrl+V → <strong>CF_HDROP (Explorer)</strong> → reused existing path without copying → preview shown");
+    });
+
+    document.getElementById("simText").addEventListener("click", () => {
+      insertAtCursor("git status --short");
+      setTrace("Ctrl+V → <strong>CF_UNICODETEXT</strong> only → passed straight through (&lt;1ms)");
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      hidePreview();
+      resetTerminal();
+    });
+
+    resetTerminal();
+  </script>
+</body>
+</html>

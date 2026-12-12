@@ -2,6 +2,10 @@
 
 Paste clipboard images (and mixed text + images) straight into **any Windows CLI** with `Ctrl+V` — automatically saved to disk, pasted as a quoted file path, and paired with a non-focus-stealing floating thumbnail preview.
 
+![img2cli demo](https://raw.githubusercontent.com/Patens-dev/img2cli/main/demo.gif)
+
+[Watch full HD video (demo.mp4)](https://github.com/Patens-dev/img2cli/blob/main/demo.mp4) · [Try the interactive browser simulator (demo.html)](https://github.com/Patens-dev/img2cli/blob/main/demo.html)
+
 ## The Problem It Solves
 
 On Windows, taking a screenshot (`Win + Shift + S`), copying an image from a browser, or highlighting text + images from Reddit/Instagram puts raw bitmap or HTML data on your clipboard. Most Windows terminals and CLI tools (PowerShell, CMD, Git Bash, IDE terminals, and CLI LLMs like `agy`, Claude Code, Codex, Aider) only accept text on `Ctrl+V` — forcing you to save screenshots to your Desktop or project folder just to copy a file path.
