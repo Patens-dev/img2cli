@@ -1,55 +1,125 @@
-# cli-image (`img2cli`)
+# img2cli
 
-A lightweight Windows system tray utility that intercepts `Ctrl+V` in standalone terminals and IDE integrated terminals, saving clipboard images to disk, pasting their quoted file path (`"C:\...\clip_....png"`), and displaying a non-focus-stealing floating thumbnail preview.
+Paste clipboard images (and mixed text + images) straight into **any Windows CLI** with `Ctrl+V` — automatically saved to disk, pasted as a quoted file path, and paired with a non-focus-stealing floating thumbnail preview.
 
-## Features
+## The Problem It Solves
 
-- **Universal `Ctrl+V` in Windows CLIs:** Works in Windows Terminal, PowerShell, CMD, Git Bash (`mintty`), WezTerm, Alacritty, `agy`, Claude Code, and IDE integrated terminals (PyCharm, VS Code, Cursor, etc.).
-- **Zero-overhead plain text pass-through:** Plain text pastes go straight through untouched.
-- **All clipboard image sources:**
-  - Raw screenshots & copied images (`Win+Shift+S`, PrintScreen, Copy Image)
-  - Mixed text + images (`CF_HTML` from browsers, Reddit, Instagram, Slack, Notion) concatenated in document order
-  - Copied image files from Windows File Explorer (`CF_HDROP`)
-- **Floating thumbnail preview:** Frameless, always-on-top, non-focus-stealing (`WS_EX_NOACTIVATE`) preview anchored to the active terminal window.
-- **Clipboard restore:** Automatically restores your original clipboard image after pasting so you can still paste it into chat apps.
-- **System tray controls:** Toggle enabled/preview, view recent captures, open captures folder/config, and enable **Start with Windows**.
+On Windows, taking a screenshot (`Win + Shift + S`), copying an image from a browser, or highlighting text + images from Reddit/Instagram puts raw bitmap or HTML data on your clipboard. Most Windows terminals and CLI tools (PowerShell, CMD, Git Bash, IDE terminals, and CLI LLMs like `agy`, Claude Code, Codex, Aider) only accept text on `Ctrl+V` — forcing you to save screenshots to your Desktop or project folder just to copy a file path.
+
+**`img2cli`** fixes this transparently in the background:
+
+- Press **`Ctrl+V` with plain text** → passes straight through untouched.
+- Press **`Ctrl+V` with an image** → saves it to a managed folder, pastes `"C:\...\clip_....png"` into your CLI, shows a floating thumbnail preview anchored to your terminal, and restores your original clipboard image so you can still paste it into Slack/Discord right after.
+- Press **`Ctrl+V` with text + images** (e.g., copied from Reddit, Instagram, browsers, Slack, Notion) → extracts/downloads the embedded images, concatenates the text and quoted image paths in order, and previews the images.
+- Press **`Ctrl+V` with copied image files** from File Explorer → pastes their existing quoted paths without duplicating files.
+
+Works for both **LLM CLIs** (`agy`, Claude Code, Codex, Aider, Gemini CLI) and **standard shell CLIs** (`tesseract`, `magick`, `ffmpeg`, `cp`, `scp`, Python scripts).
+
+---
 
 ## Installation
 
-Requires Python 3.10+ on Windows.
+### From PyPI (Recommended)
 
 ```powershell
+pip install img2cli
+```
+
+To upgrade:
+
+```powershell
+pip install --upgrade img2cli
+```
+
+### Alternatives (`uv` / `pipx` / GitHub)
+
+```powershell
+# Isolated global install with uv or pipx
+uv tool install img2cli
+# or
+pipx install img2cli
+
+# Latest directly from GitHub
 pip install git+https://github.com/Patens-dev/img2cli
 ```
 
-To upgrade later:
-
-```powershell
-pip install --upgrade git+https://github.com/Patens-dev/img2cli
-```
+---
 
 ## Usage
 
-Launch silently in the system tray (no console window):
+### Start in the background (no console window)
 
 ```powershell
 img2cli
 ```
 
-Run with debug logs in a console:
+An `img2cli` icon appears in your Windows system tray. Right-click it to:
+
+- **Enabled** — Pause or resume `Ctrl+V` interception.
+- **Show Preview Overlay** — Toggle the floating thumbnail preview.
+- **Recent Captures** — Re-copy any of the last 5 captured image paths.
+- **Open Captures Folder** — Browse saved captures (`%LOCALAPPDATA%\cli-image\captures`).
+- **Open Config File** — Edit `%APPDATA%\cli-image\config.json`.
+- **Start with Windows** — Auto-launch silently on Windows login.
+- **Quit** — Cleanly unhook the keyboard listener and exit.
+
+### Run with debug logs
 
 ```powershell
 img2cli-debug --debug
 ```
 
-Right-click the tray icon and enable **Start with Windows** to launch it automatically on login.
+### Configuration
+
+`%APPDATA%\cli-image\config.json` is auto-created on first run. Useful options:
+
+| Key | Default | Description |
+|---|---|---|
+| `format_template` | `"{path}"` | Format inserted into the CLI (e.g. `"{path}"` or `[image: {path}]`) |
+| `storage_dir` | `%LOCALAPPDATA%\cli-image\captures` | Where captured images are saved |
+| `retention_days` | `7` | Automatically prunes captures older than N days on startup |
+| `restore_clipboard` | `true` | Restores original clipboard image ~180ms after pasting |
+| `preview_enabled` | `true` | Shows floating thumbnail anchored to the active terminal |
+| `preview_duration_ms` | `3500` | Auto-fade delay (hovering pauses; click opens; right-click/`×` dismisses) |
+| `forward_slashes_in_git_bash` | `true` | Uses `C:/...` paths when pasting into Git Bash (`mintty.exe`) |
+| `download_remote_images` | `true` | Downloads `<img>` URLs when pasting mixed `CF_HTML` from websites |
+
+---
+
+## Compatibility
+
+### System Requirements
+
+- **OS:** Windows 10 / Windows 11 (x64)
+- **Python:** 3.10, 3.11, 3.12, or 3.13+
+
+### Supported Terminals & IDEs
+
+| Category | Supported Apps |
+|---|---|
+| **Standalone Terminals** | Windows Terminal (`WindowsTerminal.exe`), PowerShell (`powershell.exe`, `pwsh.exe`), Command Prompt (`cmd.exe`, `conhost.exe`), Git Bash (`mintty.exe`), WezTerm, Alacritty, ConEmu, Tabby, Hyper |
+| **IDE Integrated Terminals** | PyCharm, IntelliJ IDEA, WebStorm, CLion, GoLand, Rider, VS Code, Cursor, Windsurf |
+| **CLI Apps Inside Terminals** | `agy`, Claude Code, Codex, Aider, Gemini CLI, bash, zsh, PowerShell, CMD, and any other CLI reading stdin |
+
+Additional terminal or IDE executables can be added anytime in `config.json` (`terminal_processes` / `ide_processes`).
+
+### Supported Clipboard Formats
+
+| Source | Windows Format | Behavior |
+|---|---|---|
+| Screenshots (`Win+Shift+S`, PrintScreen, Copy Image) | `PNG`, `CF_DIB`, `CF_DIBV5`, `CF_BITMAP` | Saves PNG (SHA-256 deduplicated), pastes `"{path}"`, shows preview |
+| Mixed text + images (Reddit, Instagram, browsers, Notion, Slack) | `CF_HTML` | Extracts/downloads `<img>` tags in document order, concatenates text + `"{path}"`, skips 1×1 tracking pixels |
+| Copied image files from File Explorer | `CF_HDROP` | Reuses existing file path as `"{path}"` without copying |
+| Plain text | `CF_UNICODETEXT` | Passes straight through untouched (`<1ms` hook check) |
+
+---
 
 ## Development
 
 ```powershell
+git clone https://github.com/Patens-dev/img2cli.git
+cd img2cli
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -e ".[dev]"
 .\.venv\Scripts\pytest.exe -v
 ```
-
-Configuration is stored at `%APPDATA%\cli-image\config.json` and captured images are saved to `%LOCALAPPDATA%\cli-image\captures` (auto-pruned after 7 days).
