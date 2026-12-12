@@ -18,7 +18,7 @@ from cli_image.overlay import PreviewOverlayManager
 from cli_image.paster import inject_text_into_terminal, send_synthetic_paste
 from cli_image.storage import ImageStore
 from cli_image.terminal_detector import TerminalDetector, WindowRect
-from cli_image.tray import TrayController
+from cli_image.tray import TrayController, set_startup_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -172,6 +172,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Allow running multiple instances (skips single-instance mutex)",
     )
     parser.add_argument(
+        "--enable-startup",
+        action="store_true",
+        help="Register img2cli to start automatically on Windows login, then launch",
+    )
+    parser.add_argument(
+        "--disable-startup",
+        action="store_true",
+        help="Remove img2cli from Windows Startup and exit",
+    )
+    parser.add_argument(
         "--test-overlay",
         type=Path,
         metavar="IMAGE_PATH",
@@ -185,6 +195,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     logging.getLogger("comtypes").setLevel(logging.WARNING)
     logging.getLogger("PIL").setLevel(logging.WARNING)
+
+    if args.disable_startup:
+        ok = set_startup_enabled(False)
+        logger.info("Removed Windows Startup entry" if ok else "Failed to remove Windows Startup entry")
+        return 0 if ok else 1
+
+    if args.enable_startup:
+        if set_startup_enabled(True):
+            logger.info("Registered img2cli in Windows Startup")
+        else:
+            logger.warning("Could not register img2cli in Windows Startup")
 
     config = AppConfig.load()
 

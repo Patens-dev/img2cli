@@ -53,6 +53,18 @@ pip install git+https://github.com/Patens-dev/img2cli
 img2cli
 ```
 
+Or enable **Start with Windows** and launch in one command (great for new PCs):
+
+```powershell
+img2cli --enable-startup
+```
+
+To remove it from Windows Startup later:
+
+```powershell
+img2cli --disable-startup
+```
+
 An `img2cli` icon appears in your Windows system tray. Right-click it to:
 
 - **Enabled** — Pause or resume `Ctrl+V` interception.
