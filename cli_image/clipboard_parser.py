@@ -110,6 +110,23 @@ def has_potential_image_format() -> bool:
     return False
 
 
+def has_text_or_image_format() -> bool:
+    """Ultra-fast Win32 check for text or image clipboard data (safe inside WH_KEYBOARD_LL)."""
+    user32 = ctypes.windll.user32
+    # CF_TEXT=1, CF_UNICODETEXT=13
+    for fmt in (13, 1):
+        if user32.IsClipboardFormatAvailable(fmt):
+            return True
+    return has_potential_image_format()
+
+
+def flatten_multiline_text(text: str, separator: str = " ") -> str:
+    """Collapse multiline text into a single line by trimming lines and dropping blank ones."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.strip() for line in normalized.split("\n")]
+    return separator.join(line for line in lines if line)
+
+
 def _open_clipboard_with_retry(retries: int = 8, delay_sec: float = 0.015) -> bool:
     import win32clipboard
 

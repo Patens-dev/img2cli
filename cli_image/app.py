@@ -11,7 +11,11 @@ import sys
 import threading
 from pathlib import Path
 
-from cli_image.clipboard_parser import parse_clipboard_content, read_windows_clipboard
+from cli_image.clipboard_parser import (
+    flatten_multiline_text,
+    parse_clipboard_content,
+    read_windows_clipboard,
+)
 from cli_image.config import AppConfig
 from cli_image.hook import KeyboardHook, PasteTriggerEvent
 from cli_image.overlay import PreviewOverlayManager
@@ -96,22 +100,32 @@ class CliImageApp:
                 self._handle_paste_event(event)
             except Exception as exc:
                 logger.exception("Error handling paste event: %s", exc)
-                send_synthetic_paste(use_shift_insert=event.target.is_git_bash)
+                send_synthetic_paste(
+                    use_shift_insert=event.target.is_git_bash,
+                    preserve_shift=(
+                        event.mode == "single_line" and not event.target.is_git_bash
+                    ),
+                )
 
     def _handle_paste_event(self, event: PasteTriggerEvent) -> None:
         target = event.target
+        shortcut = "Ctrl+Shift+V" if event.mode == "single_line" else "Ctrl+V"
         logger.debug(
-            "Handling Ctrl+V in %s (category=%s)", target.process_name, target.category
+            "Handling %s in %s (category=%s)", shortcut, target.process_name, target.category
         )
 
         # For IDEs (PyCharm, VS Code, etc.), verify focus is actually inside the integrated terminal
         if target.category == "ide":
             if not self.detector.is_ide_terminal_focused():
                 logger.debug(
-                    "IDE focus is not in terminal (%s); passing Ctrl+V through",
+                    "IDE focus is not in terminal (%s); passing %s through",
                     target.process_name,
+                    shortcut,
                 )
-                send_synthetic_paste(use_shift_insert=False)
+                send_synthetic_paste(
+                    use_shift_insert=False,
+                    preserve_shift=(event.mode == "single_line"),
+                )
                 return
 
         raw = read_windows_clipboard()
@@ -122,6 +136,43 @@ class CliImageApp:
             self.config,
             use_forward_slashes=use_fwd,
         )
+
+        if event.mode == "single_line":
+            if payload is not None:
+                flattened = flatten_multiline_text(
+                    payload.text, separator=self.config.single_line_separator
+                )
+                if flattened:
+                    logger.info(
+                        "Single-line pasting %d image(s) into %s: %s",
+                        len(payload.images),
+                        target.process_name,
+                        flattened[:120],
+                    )
+                    inject_text_into_terminal(flattened, target, self.config)
+                    if payload.images:
+                        self.overlay.show_preview(payload.images, target.rect)
+                    return
+
+            if raw.text:
+                flattened = flatten_multiline_text(
+                    raw.text, separator=self.config.single_line_separator
+                )
+                if flattened:
+                    logger.info(
+                        "Single-line pasting text into %s: %s",
+                        target.process_name,
+                        flattened[:120],
+                    )
+                    inject_text_into_terminal(flattened, target, self.config)
+                    return
+
+            logger.debug("Clipboard has no flattenable content; passing Ctrl+Shift+V through")
+            send_synthetic_paste(
+                use_shift_insert=target.is_git_bash,
+                preserve_shift=not target.is_git_bash,
+            )
+            return
 
         if payload is None:
             logger.debug("Clipboard has no image content; passing Ctrl+V through")

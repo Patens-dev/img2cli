@@ -1,6 +1,6 @@
 # img2cli
 
-Paste clipboard images (and mixed text + images) straight into **any Windows CLI** with `Ctrl+V` — automatically saved to disk, pasted as a quoted file path, and paired with a non-focus-stealing floating thumbnail preview.
+Paste clipboard images (and mixed text + images) straight into **any Windows CLI** with `Ctrl+V` — automatically saved to disk, pasted as a quoted file path, and paired with a non-focus-stealing floating thumbnail preview — or press **`Ctrl+Shift+V`** to flatten multiline clipboard text into a single clean line.
 
 ![img2cli demo](https://raw.githubusercontent.com/Patens-dev/img2cli/main/demo.gif)
 
@@ -13,6 +13,7 @@ On Windows, taking a screenshot (`Win + Shift + S`), copying an image from a bro
 **`img2cli`** fixes this transparently in the background:
 
 - Press **`Ctrl+V` with plain text** → passes straight through untouched.
+- Press **`Ctrl+Shift+V` with multiline text** → trims each line, drops blank lines, joins them into a single line, pastes it cleanly into your CLI without triggering premature Enter presses, and restores your original multiline clipboard afterward.
 - Press **`Ctrl+V` with an image** → saves it to a managed folder, pastes `"C:\...\clip_....png"` into your CLI, shows a floating thumbnail preview anchored to your terminal, and restores your original clipboard image so you can still paste it into Slack/Discord right after.
 - Press **`Ctrl+V` with text + images** (e.g., copied from Reddit, Instagram, browsers, Slack, Notion) → extracts/downloads the embedded images, concatenates the text and quoted image paths in order, and previews the images.
 - Press **`Ctrl+V` with copied image files** from File Explorer → pastes their existing quoted paths without duplicating files.
@@ -69,10 +70,15 @@ To remove it from Windows Startup later:
 img2cli --disable-startup
 ```
 
-An `img2cli` icon appears in your Windows system tray. Right-click it to:
+An `img2cli` icon appears in your Windows system tray (click the **`^`** **Show hidden icons** arrow on the bottom-right of the taskbar if it's collapsed):
 
-- **Enabled** — Pause or resume `Ctrl+V` interception.
+![img2cli Windows System Tray](https://raw.githubusercontent.com/Patens-dev/img2cli/main/tray.png)
+
+Right-click the icon to:
+
+- **Enabled** — Pause or resume `Ctrl+V` / `Ctrl+Shift+V` interception.
 - **Show Preview Overlay** — Toggle the floating thumbnail preview.
+- **Single-Line Paste (Ctrl+Shift+V)** — Toggle multiline-to-single-line pasting on `Ctrl+Shift+V`.
 - **Recent Captures** — Re-copy any of the last 5 captured image paths.
 - **Open Captures Folder** — Browse saved captures (`%LOCALAPPDATA%\cli-image\captures`).
 - **Open Config File** — Edit `%APPDATA%\cli-image\config.json`.
@@ -99,6 +105,8 @@ img2cli-debug --debug
 | `preview_duration_ms` | `3500` | Auto-fade delay (hovering pauses; click opens; right-click/`×` dismisses) |
 | `forward_slashes_in_git_bash` | `true` | Uses `C:/...` paths when pasting into Git Bash (`mintty.exe`) |
 | `download_remote_images` | `true` | Downloads `<img>` URLs when pasting mixed `CF_HTML` from websites |
+| `single_line_paste_enabled` | `true` | Enables `Ctrl+Shift+V` single-line paste in terminals |
+| `single_line_separator` | `" "` | Separator used to join lines during `Ctrl+Shift+V` single-line paste |
 
 ---
 
@@ -126,7 +134,8 @@ Additional terminal or IDE executables can be added anytime in `config.json` (`t
 | Screenshots (`Win+Shift+S`, PrintScreen, Copy Image) | `PNG`, `CF_DIB`, `CF_DIBV5`, `CF_BITMAP` | Saves PNG (SHA-256 deduplicated), pastes `"{path}"`, shows preview |
 | Mixed text + images (Reddit, Instagram, browsers, Notion, Slack) | `CF_HTML` | Extracts/downloads `<img>` tags in document order, concatenates text + `"{path}"`, skips 1×1 tracking pixels |
 | Copied image files from File Explorer | `CF_HDROP` | Reuses existing file path as `"{path}"` without copying |
-| Plain text | `CF_UNICODETEXT` | Passes straight through untouched (`<1ms` hook check) |
+| Plain text (`Ctrl+V`) | `CF_UNICODETEXT` | Passes straight through untouched (`<1ms` hook check) |
+| Multiline text / mixed content (`Ctrl+Shift+V`) | `CF_UNICODETEXT`, `CF_HTML`, images | Trims lines, drops blank lines, joins into a single line, pastes cleanly, and restores your original multiline clipboard |
 
 ---
 

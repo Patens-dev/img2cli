@@ -13,6 +13,7 @@ from PIL import Image
 
 from cli_image.clipboard_parser import (
     RawClipboardContent,
+    flatten_multiline_text,
     parse_cf_html_header,
     parse_clipboard_content,
 )
@@ -185,3 +186,18 @@ def test_parse_cf_html_header() -> None:
     url, frag = parse_cf_html_header(raw)
     assert url == "https://instagram.com/p/xyz"
     assert frag == "<p>Hi</p>"
+
+
+def test_flatten_multiline_text_normalizes_and_trims() -> None:
+    src = "  first line  \r\n\r\n\tsecond line\n   \nthird line\rfourth line  "
+    assert flatten_multiline_text(src) == "first line second line third line fourth line"
+
+
+def test_flatten_multiline_text_custom_separator() -> None:
+    src = "echo one\necho two\n\necho three"
+    assert flatten_multiline_text(src, separator=" && ") == "echo one && echo two && echo three"
+
+
+def test_flatten_multiline_text_single_line_and_whitespace() -> None:
+    assert flatten_multiline_text("already single line") == "already single line"
+    assert flatten_multiline_text("   \r\n\t \n  ") == ""

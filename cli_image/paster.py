@@ -26,6 +26,8 @@ KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_EXTENDEDKEY = 0x0001
 
 VK_SHIFT = 0x10
+VK_LSHIFT = 0xA0
+VK_RSHIFT = 0xA1
 VK_CONTROL = 0x11
 VK_LCONTROL = 0xA2
 VK_RCONTROL = 0xA3
@@ -116,11 +118,18 @@ def _send_inputs(events: list[INPUT]) -> None:
         logger.warning("SendInput sent %d/%d events", sent, len(events))
 
 
-def send_synthetic_paste(*, use_shift_insert: bool = False) -> None:
+def send_synthetic_paste(
+    *,
+    use_shift_insert: bool = False,
+    preserve_shift: bool = False,
+) -> None:
     """Inject a tagged paste keystroke that bypasses our WH_KEYBOARD_LL hook."""
     ctrl_was_down = _is_key_down(VK_CONTROL)
     lctrl_was_down = _is_key_down(VK_LCONTROL)
     rctrl_was_down = _is_key_down(VK_RCONTROL)
+    shift_was_down = _is_key_down(VK_SHIFT)
+    lshift_was_down = _is_key_down(VK_LSHIFT)
+    rshift_was_down = _is_key_down(VK_RSHIFT)
 
     if use_shift_insert:
         events: list[INPUT] = []
@@ -129,19 +138,40 @@ def send_synthetic_paste(*, use_shift_insert: bool = False) -> None:
             events.append(_key_event(VK_LCONTROL, key_up=True))
         if rctrl_was_down:
             events.append(_key_event(VK_RCONTROL, key_up=True))
+        if not shift_was_down:
+            events.append(_key_event(VK_SHIFT))
         events.extend(
             [
-                _key_event(VK_SHIFT),
                 _key_event(VK_INSERT, extended=True),
                 _key_event(VK_INSERT, key_up=True, extended=True),
-                _key_event(VK_SHIFT, key_up=True),
             ]
         )
+        if not shift_was_down:
+            events.append(_key_event(VK_SHIFT, key_up=True))
         _send_inputs(events)
         return
 
-    # Standard Ctrl+V paste
+    # Standard Ctrl+V (or Ctrl+Shift+V pass-through when preserve_shift=True)
     events = []
+    if preserve_shift:
+        if not ctrl_was_down:
+            events.append(_key_event(VK_CONTROL))
+        if not shift_was_down:
+            events.append(_key_event(VK_SHIFT))
+        events.append(_key_event(VK_V))
+        events.append(_key_event(VK_V, key_up=True))
+        if not shift_was_down:
+            events.append(_key_event(VK_SHIFT, key_up=True))
+        if not ctrl_was_down:
+            events.append(_key_event(VK_CONTROL, key_up=True))
+        _send_inputs(events)
+        return
+
+    # Release held Shift (e.g. after Ctrl+Shift+V) so terminals see a clean Ctrl+V
+    if lshift_was_down:
+        events.append(_key_event(VK_LSHIFT, key_up=True))
+    if rshift_was_down:
+        events.append(_key_event(VK_RSHIFT, key_up=True))
     if not ctrl_was_down:
         events.append(_key_event(VK_CONTROL))
     events.append(_key_event(VK_V))

@@ -63,6 +63,8 @@ class AppConfig:
     preview_max_size: list[int] = field(default_factory=lambda: [320, 220])
     download_remote_images: bool = True
     remote_timeout_sec: float = 4.0
+    single_line_paste_enabled: bool = True
+    single_line_separator: str = " "
     terminal_processes: list[str] = field(
         default_factory=lambda: list(DEFAULT_TERMINAL_PROCESSES)
     )

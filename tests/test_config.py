@@ -14,12 +14,16 @@ def test_config_roundtrip(tmp_path: Path) -> None:
         format_template="[img: {path}]",
         retention_days=14,
         preview_duration_ms=2500,
+        single_line_paste_enabled=False,
+        single_line_separator=" | ",
     )
     cfg.save(cfg_file)
     loaded = AppConfig.load(cfg_file)
     assert loaded.format_template == "[img: {path}]"
     assert loaded.retention_days == 14
     assert loaded.preview_duration_ms == 2500
+    assert loaded.single_line_paste_enabled is False
+    assert loaded.single_line_separator == " | "
     assert loaded.storage_path == tmp_path / "captures"
 
 

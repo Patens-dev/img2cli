@@ -8,8 +8,12 @@ import logging
 import queue
 import threading
 from dataclasses import dataclass
+from typing import Literal
 
-from cli_image.clipboard_parser import has_potential_image_format
+from cli_image.clipboard_parser import (
+    has_potential_image_format,
+    has_text_or_image_format,
+)
 from cli_image.config import AppConfig
 from cli_image.terminal_detector import ForegroundInfo, TerminalDetector
 
@@ -23,11 +27,14 @@ WM_KEYDOWN = 0x0100
 WM_SYSKEYDOWN = 0x0104
 WM_QUIT = 0x0012
 
+VK_SHIFT = 0x10
 VK_CONTROL = 0x11
 VK_MENU = 0x12  # Alt
 VK_LWIN = 0x5B
 VK_RWIN = 0x5C
 VK_V = 0x56
+
+PasteMode = Literal["default", "single_line"]
 
 LRESULT = ctypes.c_ssize_t
 WPARAM = ctypes.c_size_t
@@ -68,6 +75,7 @@ _kernel32.GetCurrentThreadId.restype = wt.DWORD
 @dataclass(frozen=True)
 class PasteTriggerEvent:
     target: ForegroundInfo
+    mode: PasteMode = "default"
 
 
 def _is_key_down(vk: int) -> bool:
@@ -126,8 +134,19 @@ class KeyboardHook:
                     ):
                         fg = self._detector.get_foreground_info()
                         if fg and fg.category in ("standalone", "ide"):
-                            if has_potential_image_format():
-                                self._event_queue.put_nowait(PasteTriggerEvent(target=fg))
+                            if _is_key_down(VK_SHIFT):
+                                if (
+                                    self._config.single_line_paste_enabled
+                                    and has_text_or_image_format()
+                                ):
+                                    self._event_queue.put_nowait(
+                                        PasteTriggerEvent(target=fg, mode="single_line")
+                                    )
+                                    return 1  # Consume Ctrl+Shift+V; worker flattens & pastes
+                            elif has_potential_image_format():
+                                self._event_queue.put_nowait(
+                                    PasteTriggerEvent(target=fg, mode="default")
+                                )
                                 return 1  # Consume Ctrl+V; worker handles paste or re-injects
             except Exception as exc:
                 logger.debug("Hook callback error: %s", exc)

@@ -121,6 +121,11 @@ class TrayController:
                 self._toggle_preview,
                 checked=lambda _item: self._config.preview_enabled,
             ),
+            pystray.MenuItem(
+                "Single-Line Paste (Ctrl+Shift+V)",
+                self._toggle_single_line_paste,
+                checked=lambda _item: self._config.single_line_paste_enabled,
+            ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
                 "Recent Captures",
@@ -140,7 +145,7 @@ class TrayController:
         self._icon = pystray.Icon(
             name="cli-image",
             icon=create_tray_icon_image(enabled=self._config.enabled),
-            title="cli-image (Ctrl+V image paster for CLIs)",
+            title="img2cli (Ctrl+V images, Ctrl+Shift+V single-line)",
             menu=menu,
         )
         self._thread = threading.Thread(
@@ -166,6 +171,13 @@ class TrayController:
         self._config.save()
         icon.update_menu()
 
+    def _toggle_single_line_paste(self, icon: pystray.Icon, _item) -> None:
+        self._config.single_line_paste_enabled = (
+            not self._config.single_line_paste_enabled
+        )
+        self._config.save()
+        icon.update_menu()
+
     def _toggle_startup(self, icon: pystray.Icon, _item) -> None:
         set_startup_enabled(not is_startup_enabled())
         icon.update_menu()
@@ -180,6 +192,12 @@ class TrayController:
             self._config.save(cfg_path)
         os.startfile(str(cfg_path))
 
+    def _make_copy_recent_action(self, path: Path) -> Callable:
+        def _copy(_icon, _item) -> None:
+            set_clipboard_text(self._config.format_image_marker(path))
+
+        return _copy
+
     def _build_recent_items(self):
         recent = self._store.list_recent(limit=5)
         if not recent:
@@ -188,9 +206,7 @@ class TrayController:
         for path in recent:
             yield pystray.MenuItem(
                 path.name,
-                lambda _i, _m, p=path: set_clipboard_text(
-                    self._config.format_image_marker(p)
-                ),
+                self._make_copy_recent_action(path),
             )
 
     def _quit(self, _icon, _item) -> None:

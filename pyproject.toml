@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "img2cli"
-version = "0.1.2"
-description = "Paste clipboard images (and mixed text + images) as quoted paths into any Windows CLI with a floating thumbnail preview"
+version = "0.2.0"
+description = "Paste clipboard images as quoted paths (Ctrl+V) and flatten multiline text to a single line (Ctrl+Shift+V) in any Windows CLI"
 readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["windows", "cli", "clipboard", "image", "terminal", "screenshot", "llm", "claude-code"]
