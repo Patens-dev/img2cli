@@ -83,6 +83,7 @@ Right-click the icon to:
 - **Open Captures Folder** — Browse saved captures (`%LOCALAPPDATA%\cli-image\captures`).
 - **Open Config File** — Edit `%APPDATA%\cli-image\config.json`.
 - **Start with Windows** — Auto-launch silently on Windows login.
+- **Auto-Update on Startup** — Automatically check PyPI on launch, upgrade in the background, and restart cleanly (skipped for local/editable dev installs).
 - **Quit** — Cleanly unhook the keyboard listener and exit.
 
 ### Run with debug logs
@@ -107,6 +108,7 @@ img2cli-debug --debug
 | `download_remote_images` | `true` | Downloads `<img>` URLs when pasting mixed `CF_HTML` from websites |
 | `single_line_paste_enabled` | `true` | Enables `Ctrl+Shift+V` single-line paste in terminals |
 | `single_line_separator` | `" "` | Separator used to join lines during `Ctrl+Shift+V` single-line paste |
+| `auto_update` | `true` | Automatically checks PyPI on startup, upgrades (`pip`/`uv`/`pipx`), and relaunches |
 
 ---
 

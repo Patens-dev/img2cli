@@ -23,6 +23,7 @@ from cli_image.paster import inject_text_into_terminal, send_synthetic_paste
 from cli_image.storage import ImageStore
 from cli_image.terminal_detector import TerminalDetector, WindowRect
 from cli_image.tray import TrayController, set_startup_enabled
+from cli_image.updater import start_background_update_check
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +45,16 @@ def _acquire_single_instance_mutex():
 class CliImageApp:
     """Coordinates keyboard hook, worker thread, tray icon, and preview overlay."""
 
-    def __init__(self, config: AppConfig, *, no_tray: bool = False) -> None:
+    def __init__(
+        self,
+        config: AppConfig,
+        *,
+        no_tray: bool = False,
+        allow_auto_update: bool = True,
+    ) -> None:
         self.config = config
         self.no_tray = no_tray
+        self.allow_auto_update = allow_auto_update
         self.store = ImageStore(
             storage_dir=config.storage_path,
             retention_days=config.retention_days,
@@ -71,6 +79,8 @@ class CliImageApp:
         self.hook.start()
         if not self.no_tray:
             self.tray.start()
+        if self.allow_auto_update and self.config.auto_update:
+            start_background_update_check(on_before_restart=self.stop)
 
         logger.info(
             "cli-image running (storage=%s, preview=%s)",
@@ -233,6 +243,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Remove img2cli from Windows Startup and exit",
     )
     parser.add_argument(
+        "--no-auto-update",
+        action="store_true",
+        help="Skip the background PyPI auto-update check on startup",
+    )
+    parser.add_argument(
         "--test-overlay",
         type=Path,
         metavar="IMAGE_PATH",
@@ -270,7 +285,11 @@ def main(argv: list[str] | None = None) -> int:
             logger.warning("cli-image is already running.")
             return 0
 
-    app = CliImageApp(config, no_tray=args.no_tray)
+    app = CliImageApp(
+        config,
+        no_tray=args.no_tray,
+        allow_auto_update=not args.no_auto_update,
+    )
 
     def _sigint_handler(_signum, _frame) -> None:
         app.stop()

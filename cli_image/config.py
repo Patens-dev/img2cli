@@ -65,6 +65,7 @@ class AppConfig:
     remote_timeout_sec: float = 4.0
     single_line_paste_enabled: bool = True
     single_line_separator: str = " "
+    auto_update: bool = True
     terminal_processes: list[str] = field(
         default_factory=lambda: list(DEFAULT_TERMINAL_PROCESSES)
     )

@@ -139,6 +139,11 @@ class TrayController:
                 self._toggle_startup,
                 checked=lambda _item: is_startup_enabled(),
             ),
+            pystray.MenuItem(
+                "Auto-Update on Startup",
+                self._toggle_auto_update,
+                checked=lambda _item: self._config.auto_update,
+            ),
             pystray.MenuItem("Quit", self._quit),
         )
 
@@ -180,6 +185,11 @@ class TrayController:
 
     def _toggle_startup(self, icon: pystray.Icon, _item) -> None:
         set_startup_enabled(not is_startup_enabled())
+        icon.update_menu()
+
+    def _toggle_auto_update(self, icon: pystray.Icon, _item) -> None:
+        self._config.auto_update = not self._config.auto_update
+        self._config.save()
         icon.update_menu()
 
     def _open_captures_folder(self, _icon, _item) -> None:
